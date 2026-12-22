@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智慧城市市長模擬器｜來學華語第六冊第二課</title>
+  <!-- 載入 Tailwind CSS 與 Noto Sans TC 字體 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #f0fdfa 50%, #fefce8 100%);
+      min-height: 100vh;
+    }
+    /* 平滑進度條與數值浮動動畫 */
+    .bar-fill {
+      transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.4s ease;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(12px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.35s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(6px); }
+      20% { opacity: 1; transform: translateY(0); }
+      80% { opacity: 1; transform: translateY(-4px); }
+      100% { opacity: 0; transform: translateY(-10px); }
+    }
+    .delta-badge {
+      animation: floatUp 1.8s ease-out forwards;
+    }
+    .zhuyin-tag {
+      font-size: 0.72rem;
+      color: #475569;
+      background-color: #f1f5f9;
+      padding: 0.08rem 0.38rem;
+      border-radius: 0.375rem;
+      font-weight: 500;
+      vertical-align: middle;
+      margin-left: 0.25rem;
+      white-space: nowrap;
+    }
+    .option-card {
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .option-card:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px -5px rgba(15, 118, 110, 0.15);
+    }
+    .option-card:active:not(:disabled) {
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased flex flex-col">
+
+  <!-- 頂部固定：三大核心指標儀表板（開始遊戲後顯示） -->
+  <header id="hud-header" class="hidden sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-4xl mx-auto px-4 py-3">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-teal-600 text-white text-sm font-bold shadow-sm">市</span>
+          <span class="font-bold text-slate-800 text-sm sm:text-base">智慧城市市長模擬器</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="stage-badge" class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+            第 1 / 6 關
+          </span>
+          <button onclick="resetGame()" class="text-xs sm:text-sm font-medium px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+            重玩
+          </button>
+        </div>
+      </div>
+
+      <!-- 三大指標進度條 -->
+      <div class="grid grid-cols-3 gap-2 sm:gap-4">
+        <!-- 便利效率 -->
+        <div class="bg-sky-50/80 border border-sky-100 rounded-xl p-2 sm:p-2.5 relative">
+          <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-sky-900 mb-1">
+            <span class="flex items-center gap-1">⚡ 便利效率</span>
+            <span id="val-efficiency" class="tabular-nums text-sky-700">50</span>
+          </div>
+          <div class="w-full h-2.5 bg-sky-200/70 rounded-full overflow-hidden">
+            <div id="bar-efficiency" class="bar-fill h-full bg-sky-500 rounded-full" style="width: 50%"></div>
+          </div>
+          <div id="delta-efficiency" class="hidden delta-badge absolute -top-2 right-2 text-xs font-extrabold px-1.5 py-0.5 rounded-full shadow-sm"></div>
+        </div>
+
+        <!-- 資安防護 -->
+        <div class="bg-indigo-50/80 border border-indigo-100 rounded-xl p-2 sm:p-2.5 relative">
+          <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-indigo-900 mb-1">
+            <span class="flex items-center gap-1">🛡️ 資安防護</span>
+            <span id="val-security" class="tabular-nums text-indigo-700">50</span>
+          </div>
+          <div class="w-full h-2.5 bg-indigo-200/70 rounded-full overflow-hidden">
+            <div id="bar-security" class="bar-fill h-full bg-indigo-500 rounded-full" style="width: 50%"></div>
+          </div>
+          <div id="delta-security" class="hidden delta-badge absolute -top-2 right-2 text-xs font-extrabold px-1.5 py-0.5 rounded-full shadow-sm"></div>
+        </div>
+
+        <!-- 人文溫度 -->
+        <div class="bg-amber-50/80 border border-amber-100 rounded-xl p-2 sm:p-2.5 relative">
+          <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-amber-900 mb-1">
+            <span class="flex items-center gap-1">💛 人文溫度</span>
+            <span id="val-humanity" class="tabular-nums text-amber-700">50</span>
+          </div>
+          <div class="w-full h-2.5 bg-amber-200/70 rounded-full overflow-hidden">
+            <div id="bar-humanity" class="bar-fill h-full bg-amber-500 rounded-full" style="width: 50%"></div>
+          </div>
+          <div id="delta-humanity" class="hidden delta-badge absolute -top-2 right-2 text-xs font-extrabold px-1.5 py-0.5 rounded-full shadow-sm"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要內容容器 -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center">
+
+    <!-- 畫面一：首頁 -->
+    <section id="screen-start" class="animate-pop bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-10 text-center">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-xs sm:text-sm font-bold mb-5">
+        <span>📘 來學華語 第六冊 第二課〈智慧新生活〉</span>
+      </div>
+
+      <!-- 智慧城市簡約 SVG 插圖 -->
+      <div class="flex justify-center mb-5">
+        <svg viewBox="0 0 280 110" class="w-64 sm:w-80 h-auto" aria-label="智慧城市插圖">
+          <rect x="0" y="96" width="280" height="8" rx="4" fill="#cbd5e1" />
+          <rect x="24" y="48" width="38" height="48" rx="5" fill="#bae6fd" />
+          <rect x="32" y="58" width="8" height="8" rx="2" fill="#ffffff" />
+          <rect x="46" y="58" width="8" height="8" rx="2" fill="#ffffff" />
+          <rect x="32" y="72" width="8" height="8" rx="2" fill="#ffffff" />
+          <rect x="46" y="72" width="8" height="8" rx="2" fill="#ffffff" />
+          <rect x="74" y="24" width="52" height="72" rx="6" fill="#0d9488" />
+          <rect x="84" y="36" width="12" height="10" rx="2" fill="#99f6e4" />
+          <rect x="104" y="36" width="12" height="10" rx="2" fill="#99f6e4" />
+          <rect x="84" y="54" width="12" height="10" rx="2" fill="#99f6e4" />
+          <rect x="104" y="54" width="12" height="10" rx="2" fill="#99f6e4" />
+          <rect x="93" y="76" width="14" height="20" rx="2" fill="#fef3c7" />
+          <circle cx="100" cy="14" r="6" fill="#fbbf24" />
+          <rect x="138" y="38" width="44" height="58" rx="5" fill="#a5b4fc" />
+          <rect x="148" y="48" width="10" height="8" rx="2" fill="#ffffff" />
+          <rect x="164" y="48" width="10" height="8" rx="2" fill="#ffffff" />
+          <rect x="148" y="64" width="10" height="8" rx="2" fill="#ffffff" />
+          <rect x="164" y="64" width="10" height="8" rx="2" fill="#ffffff" />
+          <rect x="194" y="56" width="42" height="40" rx="5" fill="#fde68a" />
+          <rect x="204" y="66" width="8" height="8" rx="2" fill="#ffffff" />
+          <rect x="218" y="66" width="8" height="8" rx="2" fill="#ffffff" />
+          <circle cx="250" cy="72" r="14" fill="#34d399" />
+          <rect x="248" y="84" width="4" height="12" rx="2" fill="#92400e" />
+        </svg>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight mb-3">
+        智慧城市市長模擬器
+      </h1>
+      <p class="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed mb-8">
+        恭喜你當選市長！在推動「智慧新生活」的 6 個政策決策中，你必須平衡城市的三大指標——如果任何一項歸零，城市就會陷入危機。準備好帶領市民了嗎？
+      </p>
+
+      <!-- 三大指標介紹卡片 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-8 text-left">
+        <div class="rounded-2xl bg-sky-50 border border-sky-200 p-4">
+          <div class="text-2xl mb-1">⚡</div>
+          <div class="font-bold text-sky-900 text-base">便利效率<span class="zhuyin-tag">ㄒㄧㄠˋ ㄌㄩˋ</span></div>
+          <p class="text-xs sm:text-sm text-sky-800/80 mt-1">交通、點餐、醫療是否更快速方便？</p>
+        </div>
+        <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-4">
+          <div class="text-2xl mb-1">🛡️</div>
+          <div class="font-bold text-indigo-900 text-base">資安防護<span class="zhuyin-tag">ㄗ ㄢ</span></div>
+          <p class="text-xs sm:text-sm text-indigo-800/80 mt-1">個人資料是否受到保護，避免外洩？</p>
+        </div>
+        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4">
+          <div class="text-2xl mb-1">💛</div>
+          <div class="font-bold text-amber-900 text-base">人文溫度<span class="zhuyin-tag">ㄖㄣˊ ㄨㄣˊ</span></div>
+          <p class="text-xs sm:text-sm text-amber-800/80 mt-1">長輩與不同族群是否感到安心、溫暖？</p>
+        </div>
+      </div>
+
+      <button onclick="startGame()" class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white font-bold text-lg shadow-lg shadow-teal-600/25 transition cursor-pointer">
+        🚀 開始擔任市長
+      </button>
+    </section>
+
+    <!-- 畫面二：遊戲關卡 -->
+    <section id="screen-game" class="hidden">
+      <div id="question-card" class="bg-white rounded-3xl shadow-xl border border-slate-100 p-5 sm:p-8 animate-pop">
+        <!-- 關卡標題區 -->
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <span id="q-category" class="px-3 py-1 rounded-full bg-teal-100 text-teal-800 text-xs sm:text-sm font-bold">居家智慧</span>
+          <span id="q-lesson-tag" class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs sm:text-sm font-medium">課文重點：指紋門禁</span>
+        </div>
+
+        <h2 id="q-title" class="text-2xl sm:text-3xl font-black text-slate-900 mb-3 leading-snug">
+          第 1 關：社區門禁升級
+        </h2>
+
+        <p id="q-desc" class="text-base sm:text-lg text-slate-600 leading-relaxed mb-6 bg-slate-50 border border-slate-100 rounded-2xl p-4">
+          情境說明
+        </p>
+
+        <!-- 選項區 -->
+        <div id="options-container" class="space-y-3"></div>
+
+        <!-- 決策結果與即時回饋區（點擊選項後顯示） -->
+        <div id="feedback-box" class="hidden mt-6 rounded-2xl border-2 p-4 sm:p-5 animate-pop">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h3 id="fb-title" class="font-bold text-lg text-slate-900">決策結果</h3>
+            <div id="fb-deltas" class="flex flex-wrap gap-2"></div>
+          </div>
+          <p id="fb-citizen" class="text-slate-700 text-sm sm:text-base leading-relaxed mb-3">
+            市民心聲
+          </p>
+          <div class="bg-white/80 rounded-xl border border-slate-200/80 p-3 text-xs sm:text-sm text-slate-600">
+            <span class="font-bold text-teal-700">📖 課文連結提示：</span>
+            <span id="fb-lesson"></span>
+          </div>
+          <div class="mt-4 flex justify-end">
+            <button id="next-btn" onclick="nextStage()" class="w-full sm:w-auto px-8 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-base shadow-md transition cursor-pointer">
+              下一關 →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 畫面三：結局頁 -->
+    <section id="screen-end" class="hidden animate-pop bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-10">
+      <div class="text-center mb-6">
+        <div id="end-emoji" class="text-5xl sm:text-6xl mb-3">🏆</div>
+        <div id="end-badge" class="inline-block px-4 py-1 rounded-full text-xs sm:text-sm font-bold mb-2 bg-teal-100 text-teal-800">
+          最終結局
+        </div>
+        <h2 id="end-title" class="text-2xl sm:text-4xl font-black text-slate-900 mb-3">
+          結局標題
+        </h2>
+        <p id="end-desc" class="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
+          市長評語
+        </p>
+      </div>
+
+      <!-- 最終三項指標長條圖 -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 mb-6">
+        <h3 class="font-bold text-slate-800 mb-4 text-base sm:text-lg">📊 你的城市最終表現</h3>
+        <div class="space-y-4">
+          <div>
+            <div class="flex justify-between text-sm font-bold text-sky-900 mb-1">
+              <span>⚡ 便利效率</span>
+              <span id="end-val-efficiency">50 / 100</span>
+            </div>
+            <div class="w-full h-4 bg-sky-200/70 rounded-full overflow-hidden">
+              <div id="end-bar-efficiency" class="bar-fill h-full bg-sky-500 rounded-full" style="width: 50%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm font-bold text-indigo-900 mb-1">
+              <span>🛡️ 資安防護</span>
+              <span id="end-val-security">50 / 100</span>
+            </div>
+            <div class="w-full h-4 bg-indigo-200/70 rounded-full overflow-hidden">
+              <div id="end-bar-security" class="bar-fill h-full bg-indigo-500 rounded-full" style="width: 50%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm font-bold text-amber-900 mb-1">
+              <span>💛 人文溫度</span>
+              <span id="end-val-humanity">50 / 100</span>
+            </div>
+            <div class="w-full h-4 bg-amber-200/70 rounded-full overflow-hidden">
+              <div id="end-bar-humanity" class="bar-fill h-full bg-amber-500 rounded-full" style="width: 50%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 核心句型回顧與課堂延伸討論題 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+        <div class="rounded-2xl bg-teal-50/70 border border-teal-200 p-4 sm:p-5">
+          <h3 class="font-bold text-teal-900 mb-2 text-base">✍️ 核心句型回顧</h3>
+          <ul class="space-y-2 text-sm text-teal-900/90 leading-relaxed">
+            <li>• <strong>指的是</strong>：「智慧新生活」指的是把不同的設備連在一起，讓生活更方便。</li>
+            <li>• <strong>換句話說</strong>：前後語意等價，用來換個角度再說一次。</li>
+            <li>• <strong>難以</strong>：有些年紀大的人對新的生活方式<strong>難以適應</strong>。</li>
+          </ul>
+        </div>
+
+        <div class="rounded-2xl bg-amber-50/70 border border-amber-200 p-4 sm:p-5">
+          <h3 class="font-bold text-amber-900 mb-2 text-base">💬 課堂延伸討論（2 題）</h3>
+          <ol class="list-decimal list-inside space-y-2 text-sm text-amber-900/90 leading-relaxed">
+            <li>你在剛才的決策中，哪一關覺得最難選擇？為什麼？</li>
+            <li>對於課文最後提到的「科技和人文結合」，你有什麼想法或建議？</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="text-center">
+        <button onclick="resetGame()" class="w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-lg shadow-lg transition cursor-pointer">
+          🔄 再玩一次，挑戰更好的結局
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="text-center py-4 px-4 text-xs text-slate-500">
+    搭配教材：《來學華語》第六冊第二課〈智慧新生活〉｜適合教室投影與手機互動
+  </footer>
+
+  <script>
+    // 遊戲初始狀態
+    const INITIAL_STATS = { efficiency: 50, security: 50, humanity: 50 };
+    let stats = { ...INITIAL_STATS };
+    let currentStage = 0;
+    let hasAnswered = false;
+    let earlyFailReason = null;
+
+    // 6 關緊扣課文與句型的決策資料
+    const STAGES = [
+      {
+        category: "🏠 居家與社區",
+        lessonTag: "生詞：指紋、確認、鑰匙",
+        title: "第 1 關：社區門禁升級",
+        desc: "市府補助社區大樓升級智慧門禁系統，以後不需要帶鑰匙也能進門。但社區裡有不少年紀大的住戶，你會怎麼推動？",
+        options: [
+          {
+            label: "A",
+            text: "全面改成手機與指紋門禁，取消所有傳統鑰匙",
+            hint: "最高效率、統一管理",
+            effects: { efficiency: 20, security: -10, humanity: -25 },
+            citizen: "年輕住戶：「超方便！終於不用找鑰匙了。」\n社區長輩：「我的手乾裂感應不到指紋，手機又常忘記帶，真是太困擾了！」",
+            lesson: "課文提到「只需要用手機或指紋就能進門」，但若忽略長輩的需求，會造成難以適應的困擾。"
+          },
+          {
+            label: "B",
+            text: "保留傳統鑰匙，同時提供指紋門禁並安排專人教學",
+            hint: "雙軌並行、友善各年齡層",
+            effects: { efficiency: 12, security: 10, humanity: 20 },
+            citizen: "年輕住戶：「用手機進門很順！」\n社區長輩：「還有鑰匙備用，志工也很耐心教我，讓人感到很安心！」",
+            lesson: "兼顧智慧科技的「便利效率」與「人文溫度」，讓每個人都能慢慢熟悉新設備。"
+          },
+          {
+            label: "C",
+            text: "完全不升級，繼續使用原本的傳統鑰匙",
+            hint: "零學習門檻",
+            effects: { efficiency: -15, security: 5, humanity: 5 },
+            citizen: "部分住戶：「雖然不用擔心科技問題，但提著大包小包找鑰匙還是好麻煩。」",
+            lesson: "維持現狀雖然沒有資安風險，但也錯過了提高生活品質與效率的機會。"
+          }
+        ]
+      },
+      {
+        category: "🍜 餐飲數位化",
+        lessonTag: "生詞：掃描、抱怨、數位化",
+        title: "第 2 關：餐廳點餐數位化",
+        desc: "市區越來越多餐廳為了節省人力，想改用手機掃描 QR Code 點餐。作為市長，你會如何訂定友善餐廳指引？",
+        options: [
+          {
+            label: "A",
+            text: "鼓勵全面強制掃描 QR Code 點餐，取消紙本菜單",
+            hint: "最省人力與紙張",
+            effects: { efficiency: 20, security: -5, humanity: -25 },
+            citizen: "父母抱怨：「只是到餐廳吃頓飯，還得用手機掃描點菜，字又小，真的非常麻煩！」",
+            lesson: "這正是課文第 4 段的真實例子：公共服務或餐飲完全數位化，可能給長輩帶來困擾。"
+          },
+          {
+            label: "B",
+            text: "要求餐廳禁止使用手機點餐，一律維持純紙本菜單",
+            hint: "最傳統但最慢",
+            effects: { efficiency: -20, security: 10, humanity: 5 },
+            citizen: "餐廳老闆：「尖峰時間人手不夠，大家都得等很久才能點餐。」",
+            lesson: "排斥科技會讓服務效率下降，無法善用智慧工具帶來的便利。"
+          },
+          {
+            label: "C",
+            text: "推動「雙軌並行」，同時提供大字版平板與紙本菜單",
+            hint: "科技與人文兼顧",
+            effects: { efficiency: 12, security: 5, humanity: 20 },
+            citizen: "長輩：「想用什麼方式點都可以，店員也會幫忙，吃飯變得輕鬆多了！」",
+            lesson: "「數位化」不代表一定要強迫所有人用同一種方式，保留選擇就是最好的「人文」。"
+          }
+        ]
+      },
+      {
+        category: "🚌 智慧交通",
+        lessonTag: "生詞：即時資訊、站牌、導航、大數據",
+        title: "第 3 關：智慧公車與導航資訊",
+        desc: "市民抱怨在公車站牌前不知道下一班車什麼時候到，開車也常遇到塞車路段。你決定怎麼改善交通資訊？",
+        options: [
+          {
+            label: "A",
+            text: "建置即時公車動態站牌，並公開去識別化的交通大數據",
+            hint: "現場與手機都能查",
+            effects: { efficiency: 20, security: 10, humanity: 15 },
+            citizen: "上班族與長輩：「不用一直在站牌前等待了！去識別化也保護了隱私。」",
+            lesson: "課文中的「即時資訊」與「導航系統」透過大數據與物聯網，讓交通狀況一目了然。"
+          },
+          {
+            label: "B",
+            text: "省下硬體預算，只做手機 App，不設置實體動態站牌",
+            hint: "成本較低",
+            effects: { efficiency: 10, security: -5, humanity: -18 },
+            citizen: "沒有智慧型手機的長輩：「我看不到下一班車幾分到，只能在站牌前一直等。」",
+            lesson: "只依賴手機 App 會加深「數位落差」，忽略了沒有手機或不會操作的市民。"
+          },
+          {
+            label: "C",
+            text: "暫緩升級計畫，維持舊式紙本時刻表",
+            hint: "不變動預算",
+            effects: { efficiency: -18, security: 5, humanity: -5 },
+            citizen: "通勤族：「公車常誤點，紙本時間根本不準，開車也常常塞在路上。」",
+            lesson: "缺少即時資訊與導航，城市交通難以有效率地運作。"
+          }
+        ]
+      },
+      {
+        category: "🏥 智慧醫療",
+        lessonTag: "生詞：醫療、遠距看診、視訊、確認",
+        title: "第 4 關：遠距醫療推動",
+        desc: "為了讓行動不便或住得遠的市民更容易看病，衛生局提議推動「遠距看診」。你會採取哪一種方案？",
+        options: [
+          {
+            label: "A",
+            text: "全面推廣視訊看診，並將所有病歷個資直接上雲端",
+            hint: "最快上線、全面連線",
+            effects: { efficiency: 20, security: -25, humanity: 10 },
+            citizen: "資安專家警告：「雲端病歷如果不做好加密，一旦遭到攻擊，後果非常嚴重！」",
+            lesson: "課文提醒：使用越多智慧設備，個人資料越容易被記錄下來，必須好好保護！"
+          },
+          {
+            label: "B",
+            text: "加強資料加密與資安分流，同時保留現場門診服務",
+            hint: "安全第一、彈性就醫",
+            effects: { efficiency: 15, security: 20, humanity: 15 },
+            citizen: "病人：「不方便出門時可以透過視訊和醫生談話，想面對面看診也可以，很放心！」",
+            lesson: "「遠距看診」指的是病人透過視訊看病；加上資安防護與現場門診，才能真正安心。"
+          },
+          {
+            label: "C",
+            text: "擔心技術不穩定，決定完全不開放遠距看診",
+            hint: "只留現場門診",
+            effects: { efficiency: -18, security: 10, humanity: -10 },
+            citizen: "生病在家的長輩：「外面下大雨我不能出門，如果有視訊看診該有多好。」",
+            lesson: "完全拒絕智慧醫療，會讓需要協助的市民無法享受科技帶來的便利。"
+          }
+        ]
+      },
+      {
+        category: "🚨 資安危機",
+        lessonTag: "生詞：個人資料、造成、外洩",
+        title: "第 5 關：個人資料外洩危機",
+        desc: "緊急通知！市府的智慧系統遭到駭客攻擊，部分市民的個人資料可能面臨外洩風險。市長，你的危機處理方式是？",
+        options: [
+          {
+            label: "A",
+            text: "先隱瞞消息，低調請工程師慢慢修補漏洞",
+            hint: "不想引起市民恐慌",
+            effects: { efficiency: 5, security: -30, humanity: -25 },
+            citizen: "新聞媒體與市民：「市府竟然隱瞞個資外洩！大家已經對智慧系統失去信任了！」",
+            lesson: "隱瞞問題不但無法解決危機，還會嚴重傷害市民對政府與科技的信任感。"
+          },
+          {
+            label: "B",
+            text: "公開透明通知市民、暫停受影響服務，並全面升級資安檢修",
+            hint: "誠實面對、優先保護",
+            effects: { efficiency: -5, security: 25, humanity: 15 },
+            citizen: "市民：「雖然暫時有點不方便，但政府誠實面對並保護我們的資料，讓人感到安心！」",
+            lesson: "享受智慧科技的便利時，更要思考如何解決「個人資料外洩」產生的問題。"
+          },
+          {
+            label: "C",
+            text: "太可怕了！立刻永久關閉全市所有的智慧設備與系統",
+            hint: "一刀切斷所有風險",
+            effects: { efficiency: -30, security: 15, humanity: -10 },
+            citizen: "市民：「公車動態、導航和門禁全部停擺，整個城市的生活都亂套了！」",
+            lesson: "過度反應會讓現代城市「離不開」的基礎服務全部中斷。"
+          }
+        ]
+      },
+      {
+        category: "🎤 壓軸句型關",
+        lessonTag: "核心句型：指的是／換句話說／難以",
+        title: "第 6 關：市長宣言（句型與政策溝通）",
+        desc: "在市政報告的最後，你要向全體市民說明城市的未來方向。哪一句宣言最符合「科技與人文結合」的精神，而且正確使用了課文句型？",
+        options: [
+          {
+            label: "A",
+            text: "「智慧新生活」指的是只用最高級的科技。明天會下雨，換句話說，我們要立刻取消所有紙本服務！",
+            hint: "檢查「換句話說」的用法",
+            effects: { efficiency: 10, security: -10, humanity: -20 },
+            citizen: "華語老師搖搖頭：「『換句話說』前後要語意等價，不能當成『所以』喔！而且這句話太忽略長輩了。」",
+            lesson: "句型提醒：「換句話說」用來換個角度重述等價意思，不是因果連接詞。"
+          },
+          {
+            label: "B",
+            text: "「智慧新生活」指的是用科技提高生活品質；換句話說，就是讓人們感到安心和溫暖，不再對科技難以適應。",
+            hint: "句型正確且兼顧人文",
+            effects: { efficiency: 15, security: 15, humanity: 25 },
+            citizen: "全場市民熱烈鼓掌：「這正是我們想要的智慧新生活——既有便利，又有溫度！」",
+            lesson: "完美運用了「指的是」、「換句話說」與「難以」三個核心句型，並呼應課文主旨！"
+          },
+          {
+            label: "C",
+            text: "科技讓人難以吃、難以去，所以我們不要發展智慧城市了。",
+            hint: "檢查「難以」後面的動詞",
+            effects: { efficiency: -20, security: 0, humanity: -10 },
+            citizen: "華語老師提醒：「『難以』後面通常接雙音節動詞（如：難以適應、難以了解），不常接單音節動詞喔！」",
+            lesson: "句型提醒：「難以」偏書面正式語氣，後面通常搭配雙音節動詞。"
+          }
+        ]
+      }
+    ];
+
+    // 數字夾限在 0~100
+    function clamp(val) {
+      return Math.max(0, Math.min(100, val));
+    }
+
+    // 開始遊戲
+    function startGame() {
+      stats = { ...INITIAL_STATS };
+      currentStage = 0;
+      earlyFailReason = null;
+      document.getElementById("screen-start").classList.add("hidden");
+      document.getElementById("screen-end").classList.add("hidden");
+      document.getElementById("hud-header").classList.remove("hidden");
+      document.getElementById("screen-game").classList.remove("hidden");
+      updateHUD();
+      renderStage();
+    }
+
+    // 重玩遊戲
+    function resetGame() {
+      document.getElementById("hud-header").classList.add("hidden");
+      document.getElementById("screen-game").classList.add("hidden");
+      document.getElementById("screen-end").classList.add("hidden");
+      document.getElementById("screen-start").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // 更新頂部儀表板
+    function updateHUD(deltas = null) {
+      const keys = ["efficiency", "security", "humanity"];
+      keys.forEach((key) => {
+        const val = stats[key];
+        const bar = document.getElementById(`bar-${key}`);
+        const text = document.getElementById(`val-${key}`);
+        text.textContent = val;
+        bar.style.width = `${val}%`;
+
+        // 低數值警示變色
+        if (val <= 20) {
+          bar.classList.add("bg-rose-500");
+        } else {
+          bar.classList.remove("bg-rose-500");
+        }
+
+        // 浮動加減分提示
+        const badge = document.getElementById(`delta-${key}`);
+        if (deltas && deltas[key] !== 0) {
+          const d = deltas[key];
+          badge.textContent = d > 0 ? `+${d}` : `${d}`;
+          badge.className = `delta-badge absolute -top-2 right-2 text-xs font-extrabold px-1.5 py-0.5 rounded-full shadow-sm ${
+            d > 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
+          }`;
+          badge.classList.remove("hidden");
+          // 重新觸發動畫
+          void badge.offsetWidth;
+          setTimeout(() => badge.classList.add("hidden"), 1800);
+        }
+      });
+
+      document.getElementById("stage-badge").textContent = `第 ${currentStage + 1} / ${STAGES.length} 關`;
+    }
+
+    // 渲染當前關卡
+    function renderStage() {
+      hasAnswered = false;
+      const stage = STAGES[currentStage];
+      document.getElementById("q-category").textContent = stage.category;
+      document.getElementById("q-lesson-tag").textContent = stage.lessonTag;
+      document.getElementById("q-title").textContent = stage.title;
+      document.getElementById("q-desc").textContent = stage.desc;
+
+      // 隱藏回饋區
+      document.getElementById("feedback-box").classList.add("hidden");
+
+      const container = document.getElementById("options-container");
+      container.innerHTML = "";
+
+      stage.options.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className =
+          "option-card w-full text-left p-4 sm:p-5 rounded-2xl border-2 border-slate-200 bg-white hover:border-teal-500 cursor-pointer flex items-start gap-3 sm:gap-4";
+        btn.onclick = () => selectOption(idx);
+        btn.innerHTML = `
+          <span class="shrink-0 w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 font-black flex items-center justify-center text-base">
+            ${opt.label}
+          </span>
+          <div class="flex-1">
+            <div class="font-bold text-slate-900 text-base sm:text-lg leading-snug">${opt.text}</div>
+            <div class="text-xs sm:text-sm text-slate-500 mt-1">策略特色：${opt.hint}</div>
+          </div>
+        `;
+        container.appendChild(btn);
+      });
+
+      // 重新播放卡片進場動畫
+      const card = document.getElementById("question-card");
+      card.classList.remove("animate-pop");
+      void card.offsetWidth;
+      card.classList.add("animate-pop");
+    }
+
+    // 選擇選項
+    function selectOption(idx) {
+      if (hasAnswered) return;
+      hasAnswered = true;
+
+      const stage = STAGES[currentStage];
+      const opt = stage.options[idx];
+
+      // 套用數值變化
+      stats.efficiency = clamp(stats.efficiency + opt.effects.efficiency);
+      stats.security = clamp(stats.security + opt.effects.security);
+      stats.humanity = clamp(stats.humanity + opt.effects.humanity);
+
+      updateHUD(opt.effects);
+
+      // 鎖定所有按鈕並標示所選項目
+      const buttons = document.querySelectorAll("#options-container button");
+      buttons.forEach((b, i) => {
+        b.disabled = true;
+        b.classList.remove("cursor-pointer", "hover:border-teal-500");
+        if (i === idx) {
+          b.classList.add("border-teal-600", "bg-teal-50/70", "ring-2", "ring-teal-200");
+        } else {
+          b.classList.add("opacity-50", "bg-slate-50");
+        }
+      });
+
+      // 檢查是否提前歸零
+      if (stats.efficiency <= 0) earlyFailReason = "efficiency";
+      else if (stats.security <= 0) earlyFailReason = "security";
+      else if (stats.humanity <= 0) earlyFailReason = "humanity";
+
+      // 顯示回饋區
+      const fbBox = document.getElementById("feedback-box");
+      const totalDelta = opt.effects.efficiency + opt.effects.security + opt.effects.humanity;
+      fbBox.className = `mt-6 rounded-2xl border-2 p-4 sm:p-5 animate-pop ${
+        earlyFailReason
+          ? "bg-rose-50 border-rose-300"
+          : totalDelta >= 15
+          ? "bg-emerald-50 border-emerald-300"
+          : "bg-amber-50 border-amber-300"
+      }`;
+
+      document.getElementById("fb-title").textContent = earlyFailReason
+        ? "⚠️ 警報：城市指標歸零！"
+        : totalDelta >= 15
+        ? "✅ 不錯的政策決策！"
+        : "💬 市民對這項政策有些不同聲音…";
+
+      // 顯示加減分標籤
+      const deltasDiv = document.getElementById("fb-deltas");
+      const meta = [
+        { k: "efficiency", label: "便利效率" },
+        { k: "security", label: "資安防護" },
+        { k: "humanity", label: "人文溫度" }
+      ];
+      deltasDiv.innerHTML = meta
+        .map((m) => {
+          const v = opt.effects[m.k];
+          if (v === 0) return "";
+          const cls = v > 0 ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800";
+          return `<span class="text-xs font-bold px-2 py-0.5 rounded-full ${cls}">${m.label} ${v > 0 ? "+" + v : v}</span>`;
+        })
+        .join("");
+
+      document.getElementById("fb-citizen").innerHTML = opt.citizen.replace(/\n/g, "<br>");
+      document.getElementById("fb-lesson").textContent = opt.lesson;
+
+      const nextBtn = document.getElementById("next-btn");
+      if (earlyFailReason) {
+        nextBtn.textContent = "查看城市結局 →";
+      } else if (currentStage === STAGES.length - 1) {
+        nextBtn.textContent = "查看最終評鑑 →";
+      } else {
+        nextBtn.textContent = "下一關 →";
+      }
+
+      fbBox.classList.remove("hidden");
+      fbBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    // 下一關或進入結局
+    function nextStage() {
+      if (earlyFailReason || currentStage >= STAGES.length - 1) {
+        showEnding();
+      } else {
+        currentStage++;
+        updateHUD();
+        renderStage();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
+
+    // 計算並顯示結局
+    function showEnding() {
+      document.getElementById("screen-game").classList.add("hidden");
+      document.getElementById("hud-header").classList.add("hidden");
+      document.getElementById("screen-end").classList.remove("hidden");
+
+      const { efficiency: e, security: s, humanity: h } = stats;
+      let emoji = "🏆";
+      let badge = "最終結局";
+      let title = "";
+      let desc = "";
+
+      if (earlyFailReason === "efficiency") {
+        emoji = "🐢";
+        badge = "提前結局：城市失衡";
+        title = "停滯不前的慢活城市";
+        desc = "因為過於排斥智慧科技，交通、醫療與日常服務的「便利效率」歸零了！記得：善用科技可以大幅提高生活品質。";
+      } else if (earlyFailReason === "security") {
+        emoji = "🚨";
+        badge = "提前結局：城市失衡";
+        title = "資安危機城市";
+        desc = "「資安防護」歸零了！大量個人資料外洩讓市民陷入恐慌，不敢再使用任何智慧設備。保護個資是智慧城市的第一步！";
+      } else if (earlyFailReason === "humanity") {
+        emoji = "❄️";
+        badge = "提前結局：城市失衡";
+        title = "數位落差嚴重的城市";
+        desc = "「人文溫度」歸零了！雖然科技很先進，但年紀大的人和不熟悉科技的人難以適應，覺得被城市拋在了後面。";
+      } else if (e >= 70 && s >= 70 && h >= 70) {
+        emoji = "🏆";
+        badge = "最高榮譽 · S 級結局";
+        title = "科技與人文完美結合的典範城市";
+        desc = "太棒了！你成功將物聯網、大數據與人文關懷結合在一起，市民在享受高效率的同時，也感到無比安心與溫暖！";
+      } else if (e >= 70 && h < 55) {
+        emoji = "🤖";
+        badge = "A 級結局";
+        title = "高效但冰冷的科技城";
+        desc = "你的城市非常先進、效率極高，但部分長輩對全面數位化仍難以適應。試著多保留一點「人文溫度」吧！";
+      } else if (s < 55) {
+        emoji = "🛡️";
+        badge = "B 級結局";
+        title = "便利卻暗藏資安風險的城市";
+        desc = "市民享受了許多智慧服務，但個資外洩的風險偏高。建議下次決策時更重視資料加密與透明溝通！";
+      } else {
+        emoji = "🌱";
+        badge = "A 級結局";
+        title = "穩健成長中的智慧新城市";
+        desc = "你的城市在便利、資安與人文之間維持了不錯的平衡，只要繼續傾聽市民的聲音，一定會越來越美好！";
+      }
+
+      document.getElementById("end-emoji").textContent = emoji;
+      document.getElementById("end-badge").textContent = badge;
+      document.getElementById("end-title").textContent = title;
+      document.getElementById("end-desc").textContent = desc;
+
+      // 更新結局長條圖
+      document.getElementById("end-val-efficiency").textContent = `${e} / 100`;
+      document.getElementById("end-bar-efficiency").style.width = `${e}%`;
+      document.getElementById("end-val-security").textContent = `${s} / 100`;
+      document.getElementById("end-bar-security").style.width = `${s}%`;
+      document.getElementById("end-val-humanity").textContent = `${h} / 100`;
+      document.getElementById("end-bar-humanity").style.width = `${h}%`;
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  </script>
+</body>
+</html>
